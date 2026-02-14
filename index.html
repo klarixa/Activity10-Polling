@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StreamPulse | Real-time Data Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.min.js"></script>
+    <style>
+        :root {
+            /* Default Dark Mode */
+            --bg-gradient: radial-gradient(circle at top left, #1e1b4b, #0f172a);
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --glass-blur: blur(12px);
+
+            --accent-primary: #6366f1;
+            --accent-secondary: #a855f7;
+
+            --text-main: #f8fafc;
+            --text-dim: #cbd5e1;
+
+            --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            --h1-gradient: linear-gradient(to right, #fff, #94a3b8);
+
+            --demo-bg: rgba(255, 255, 255, 0.05);
+            --control-bg: rgba(255, 255, 255, 0.03);
+            --card-bg: rgba(255, 255, 255, 0.05);
+            --card-hover: rgba(255, 255, 255, 0.08);
+
+            --blob-p-opacity: 0.4;
+            --blob-s-opacity: 0.4;
+        }
+
+        [data-theme="light"] {
+            --bg-gradient: radial-gradient(circle at top left, #f0f9ff, #e0f2fe);
+            --glass-bg: rgba(255, 255, 255, 0.6);
+            --glass-border: rgba(255, 255, 255, 0.4);
+            --glass-blur: blur(16px);
+
+            --accent-primary: #4f46e5;
+            --accent-secondary: #9333ea;
+
+            --text-main: #1e293b;
+            --text-dim: #64748b;
+
+            --card-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+            --h1-gradient: linear-gradient(to right, #1e293b, #475569);
+
+            --demo-bg: rgba(255, 255, 255, 0.4);
+            --control-bg: rgba(255, 255, 255, 0.4);
+            --card-bg: rgba(255, 255, 255, 0.5);
+            --card-hover: rgba(255, 255, 255, 0.7);
+
+            --blob-p-opacity: 0.15;
+            --blob-s-opacity: 0.15;
+        }
+
+        * {
+            box-sizing: border-box;
+            scrollbar-width: thin;
+            scrollbar-color: var(--accent-primary) transparent;
+            transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, opacity 0.3s ease;
+        }
+
+        *::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        *::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        *::-webkit-scrollbar-thumb {
+            background-color: var(--accent-primary);
+            border-radius: 20px;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: var(--bg-gradient);
+            background-attachment: fixed;
+            color: var(--text-main);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Animated background blobs */
+        body::before,
+        body::after {
+            content: '';
+            position: fixed;
+            width: 300px;
+            height: 300px;
+            border-radius: 50%;
+            z-index: -1;
+            filter: blur(80px);
+            filter: blur(80px);
+            opacity: var(--blob-p-opacity);
+            animation: move 20s infinite alternate;
+        }
+
+        body::before {
+            background: var(--accent-primary);
+            opacity: var(--blob-p-opacity);
+            top: -100px;
+            left: -100px;
+        }
+
+        body::after {
+            background: var(--accent-secondary);
+            opacity: var(--blob-s-opacity);
+            bottom: -100px;
+            right: -100px;
+            animation-delay: -10s;
+        }
+
+        @keyframes move {
+            from {
+                transform: translate(0, 0);
+            }
+
+            to {
+                transform: translate(100px, 100px);
+            }
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: var(--glass-bg);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border-radius: 24px;
+            border: 1px solid var(--glass-border);
+            padding: 40px 40px 20px 40px;
+            box-shadow: var(--card-shadow);
+            position: relative;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 40px;
+            right: 40px;
+            background: var(--control-bg);
+            border: 1px solid var(--glass-border);
+            padding: 10px;
+            border-radius: 50%;
+            cursor: pointer;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2em;
+            color: var(--text-main);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            backdrop-filter: blur(4px);
+        }
+
+        .theme-toggle:hover {
+            transform: rotate(15deg) scale(1.1);
+            background: var(--card-hover);
+            box-shadow: 0 0 15px var(--accent-primary);
+        }
+
+        h1 {
+            font-weight: 700;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 3.5em;
+            background: var(--h1-gradient);
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -1px;
+        }
+
+        .sub-header {
+            text-align: center;
+            color: var(--text-dim);
+            font-size: 1.2em;
+            margin-bottom: 40px;
+            font-weight: 300;
+        }
+
+        .demo-selector {
+            background: var(--demo-bg);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 30px;
+            border: 1px solid var(--glass-border);
+        }
+
+        .demo-selector h3 {
+            text-align: center;
+            margin-top: 0;
+            color: var(--text-main);
+            font-weight: 600;
+        }
+
+        .demo-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
+
+        .demo-btn {
+            padding: 12px 24px;
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            font-family: 'Outfit', sans-serif;
+            color: var(--text-main);
+            background: var(--glass-bg);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            backdrop-filter: blur(4px);
+        }
+
+        .demo-btn:hover {
+            transform: translateY(-2px) scale(1.05);
+            background: rgba(255, 255, 255, 0.2);
+            border-color: rgba(255, 255, 255, 0.3);
+            box-shadow: 0 10px 20px -10px rgba(0, 0, 0, 0.5);
+        }
+
+        .btn-iss {
+            border-bottom: 3px solid #3498db;
+        }
+
+        .btn-crypto {
+            border-bottom: 3px solid #f39c12;
+        }
+
+        .btn-pokemon {
+            border-bottom: 3px solid #e74c3c;
+        }
+
+        .btn-websocket {
+            border-bottom: 3px solid #9b59b6;
+        }
+
+        .btn-sse {
+            border-bottom: 3px solid #27ae60;
+        }
+
+        .controls {
+            display: flex;
+            gap: 40px;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 40px;
+            padding: 25px;
+            background: var(--control-bg);
+            border-radius: 20px;
+            flex-wrap: wrap;
+            border: 1px solid var(--glass-border);
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .control-group label {
+            font-weight: 600;
+            color: var(--text-dim);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            font-family: inherit;
+            transition: all 0.2s;
+        }
+
+        .btn-success {
+            background: #10b981;
+            color: white;
+        }
+
+        .btn-warning {
+            background: #f59e0b;
+            color: white;
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-info {
+            background: #3b82f6;
+            color: white;
+        }
+
+        button:hover {
+            filter: brightness(1.1);
+            transform: translateY(-1px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .data-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 24px;
+            margin-bottom: 20px;
+        }
+
+        /* Redesign data cards for glassmorphism */
+        .data-card {
+            background: var(--card-bg) !important;
+            backdrop-filter: blur(8px) !important;
+            border: 1px solid var(--glass-border) !important;
+            border-radius: 20px !important;
+            padding: 24px !important;
+            transition: all 0.3s ease !important;
+        }
+
+        .data-card:hover {
+            background: var(--card-hover) !important;
+            border-color: var(--glass-border) !important;
+            transform: translateY(-5px);
+        }
+
+        .data-card h3 {
+            margin-top: 0;
+            color: var(--text-main) !important;
+            font-size: 1.2em;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .data-row {
+            margin: 12px 0;
+            padding: 8px 12px;
+            background: rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+            font-size: 0.95em;
+            display: flex;
+            justify-content: space-between;
+            color: var(--text-main);
+        }
+
+        .data-row strong {
+            color: var(--accent-secondary);
+        }
+
+        .polling-indicator {
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.75em;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .polling-indicator.fetching {
+            background: rgba(245, 158, 11, 0.2);
+            color: #fbbf24;
+            border: 1px solid rgba(245, 158, 11, 0.3);
+        }
+
+        .polling-indicator.success {
+            background: rgba(16, 185, 129, 0.2);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        .polling-indicator.error {
+            background: rgba(239, 68, 68, 0.2);
+            color: #f87171;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+
+        .data-fresh {
+            border-left: 4px solid #10b981 !important;
+        }
+
+        .data-stale {
+            border-left: 4px solid #f59e0b !important;
+            background: rgba(245, 158, 11, 0.05) !important;
+        }
+
+        .data-very-stale {
+            border-left: 4px solid #ef4444 !important;
+            background: rgba(239, 68, 68, 0.05) !important;
+        }
+
+        .stale-badge {
+            font-size: 0.65em;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-weight: 700;
+        }
+
+        .stale-badge.stale {
+            background: #f59e0b;
+            color: #000;
+        }
+
+        .stale-badge.very-stale {
+            background: #ef4444;
+            color: #fff;
+        }
+
+        .chart-container {
+            background: var(--card-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 20px;
+            height: auto;
+            margin-bottom: 20px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .notification {
+            background: rgba(15, 23, 42, 0.9) !important;
+            backdrop-filter: blur(10px) !important;
+            border: 1px solid rgba(255, 255, 255, 0.1) !important;
+            border-radius: 16px !important;
+            color: white !important;
+            padding: 20px !important;
+        }
+
+        .stats-panel {
+            background: var(--card-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 30px;
+        }
+
+        .stats-panel h3 {
+            color: var(--text-main);
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 20px;
+            color: var(--text-main);
+        }
+
+        .stat-value {
+            color: var(--accent-primary);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 2.2em;
+        }
+
+        .demo-panel {
+            background: var(--card-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 24px;
+            margin-bottom: 24px;
+            overflow: hidden;
+        }
+
+        .message-log {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            font-family: 'JetBrains Mono', monospace;
+            padding: 16px;
+            max-height: 200px;
+            overflow-y: auto;
+            margin-top: 16px;
+        }
+
+        [data-theme="light"] .message-log {
+            background: rgba(255, 255, 255, 0.6);
+            border: 1px solid rgba(0, 0, 0, 0.05);
+        }
+
+        .log-entry {
+            margin-bottom: 4px;
+            font-size: 0.9em;
+            line-height: 1.4;
+        }
+
+        .log-timestamp {
+            color: var(--text-dim);
+            margin-right: 8px;
+            font-size: 0.85em;
+        }
+
+        .log-info .log-message {
+            color: var(--text-main);
+        }
+
+        .log-success .log-message {
+            color: #10b981;
+            font-weight: 500;
+        }
+
+        .log-error .log-message {
+            color: #ef4444;
+            font-weight: 500;
+        }
+
+        .log-warning .log-message {
+            color: #f59e0b;
+            font-weight: 500;
+        }
+
+        .log-client .log-message {
+            color: var(--accent-primary);
+            font-weight: 500;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px;
+            }
+
+            h1 {
+                font-size: 2.2em;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle Theme">
+            🌞
+        </button>
+
+        <h1>🔄 Real-time Data Updates</h1>
+        <p style="text-align: center; color: #7f8c8d; font-size: 1.1em;">
+            Explore different real-time data update mechanisms: polling, WebSockets, and Server-Sent Events
+        </p>
+
+        <div class="demo-selector">
+            <h3>Choose Your Real-time Adventure!</h3>
+            <div class="demo-buttons">
+                <button class="demo-btn btn-iss" onclick="startISSTracking()">🛰️ ISS Tracker</button>
+                <button class="demo-btn btn-crypto" onclick="startCryptoTracking()">💰 Crypto Prices</button>
+                <button class="demo-btn btn-pokemon" onclick="startPokemonTracking()">⚡ Pokemon Team</button>
+            </div>
+        </div>
+
+        <div class="controls">
+            <div class="control-group">
+                <button class="btn-success" onclick="dashboard.manualRefreshAll()">🔄 Manual Refresh</button>
+                <button class="btn-warning" onclick="pauseAllPolling()">⏸️ Pause All</button>
+                <button class="btn-info" onclick="resumeAllPolling()">▶️ Resume All</button>
+            </div>
+            <div class="control-group">
+                <label>Performance Mode:</label>
+                <button class="btn-info" onclick="pollingManager.setPerformanceMode('eco')">🌱 Eco</button>
+                <button class="btn-success" onclick="pollingManager.setPerformanceMode('normal')">⚡ Normal</button>
+                <button class="btn-danger" onclick="pollingManager.setPerformanceMode('performance')">🚀
+                    Performance</button>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <h3 style="margin-top: 0; margin-bottom: 20px;">📈 Live Data Visualization</h3>
+
+            <div id="start-message"
+                style="text-align: center; color: var(--text-dim); padding: 40px; font-style: italic;">
+                👆 Please select a demo above to start visualizing live data
+            </div>
+
+            <div class="data-grid" id="dataGrid">
+                <!-- Dynamic data cards will be inserted here -->
+            </div>
+
+            <div class="chart-wrapper" style="position: relative; height: 75px; width: 100%;">
+                <canvas id="realTimeChart" style="display: block; width: 100%; height: 100%;"></canvas>
+            </div>
+        </div>
+
+
+
+        <div class="stats-panel">
+            <h3>📊 Polling Statistics</h3>
+            <div class="stats-grid" id="statsGrid">
+                <div class="stat-card">
+                    <div class="stat-value" id="activePollers">0</div>
+                    <div>Active Pollers</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="totalRequests">0</div>
+                    <div>Total Requests</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="avgResponseTime">0ms</div>
+                    <div>Avg Response Time</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="errorRate">0%</div>
+                    <div>Error Rate</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="notification-container" id="notificationContainer">
+        <!-- Notifications will appear here -->
+    </div>
+
+    <script src="polling-manager.js"></script>
+    <script src="dashboard.js"></script>
+    <script src="data-sources.js"></script>
+    <script src="visualizer.js"></script>
+    <script src="real-time-demos.js"></script>
+    <script src="app.js"></script>
+
+    <script>
+        // Theme Toggling Logic
+        function toggleTheme() {
+            const body = document.body;
+            const currentTheme = body.getAttribute('data-theme');
+            const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+
+            body.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+
+            // Update toggle button icon
+            const btn = document.querySelector('.theme-toggle');
+            btn.innerHTML = newTheme === 'light' ? '🌙' : '🌞';
+
+            // Update charts
+            if (typeof visualizer !== 'undefined') {
+                visualizer.updateTheme(newTheme);
+            }
+        }
+
+        // Initialize Theme
+        (function () {
+            const savedTheme = localStorage.getItem('theme') || 'dark';
+            document.body.setAttribute('data-theme', savedTheme);
+
+            // Wait for DOM to load button
+            window.addEventListener('DOMContentLoaded', () => {
+                const btn = document.querySelector('.theme-toggle');
+                if (btn) {
+                    btn.innerHTML = savedTheme === 'light' ? '🌙' : '🌞';
+                }
+                if (typeof visualizer !== 'undefined') {
+                    // visualizer might not be ready yet, app.js initializes it
+                    // app.js will set up chart, but visualizer.updateTheme might need to be called after
+                    // actually app.js runs on DOMContentLoaded too.
+                    setTimeout(() => visualizer.updateTheme(savedTheme), 100);
+                }
+            });
+        })();
+    </script>
+</body>
+
+</html>
